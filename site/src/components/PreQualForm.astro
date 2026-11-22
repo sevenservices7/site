@@ -8,8 +8,15 @@ import { mainWhatsapp } from '../lib/site';
 import { getOffices } from '../lib/data';
 import { waLink as buildWaLink } from '../lib/format';
 
-interface Props { lang: Lang; }
-const { lang } = Astro.props;
+/** Tela de abertura opcional (ex.: diagnóstico com o fundador), antes da primeira pergunta. */
+export interface QfIntro { eyebrow: string; title: string; body: string; points?: string[]; cta: string; photo?: string; person?: string; role?: string; }
+interface Props {
+  lang: Lang;
+  intro?: QfIntro;
+  /** Origem por defeito desta página (ex.: { utm_source: 'instagram', utm_medium: 'bio', utm_campaign: 'danilo' }). */
+  attrDefaults?: Record<string, string>;
+}
+const { lang, intro, attrDefaults } = Astro.props;
 const countries = countryList(lang);
 const first = countries[0];
 const wa = await mainWhatsapp();
@@ -116,7 +123,7 @@ const TOTAL = 3 + choices.length + 1; // nome, e-mail, WhatsApp, escolhas, caso
 const home = getRoute('home', lang);
 const waLink = buildWaLink(wa, C.waDone);
 ---
-<div class="qf on-brand" data-qf data-lang={lang} data-total={TOTAL} data-required={C.required} data-invalid-email={C.invalidEmail} data-invalid-phone={C.invalidPhone} data-error={C.error} data-wa-units={JSON.stringify(unitWa)} data-wa-text={C.waDone} data-wa-labels={JSON.stringify(C.waLabels)}>
+<div class="qf on-brand" data-qf data-lang={lang} data-attr-defaults={attrDefaults ? JSON.stringify(attrDefaults) : undefined} data-total={TOTAL} data-required={C.required} data-invalid-email={C.invalidEmail} data-invalid-phone={C.invalidPhone} data-error={C.error} data-wa-units={JSON.stringify(unitWa)} data-wa-text={C.waDone} data-wa-labels={JSON.stringify(C.waLabels)}>
   <header class="qf-top">
     <a href={home} class="qf-logo"><img src="/brand/seven-horizontal-areia.svg" alt="SEVEN" width="150" height="31" /></a>
     <a href={home} class="qf-x" aria-label={C.close} title={C.close}>&times;</a>
@@ -124,6 +131,17 @@ const waLink = buildWaLink(wa, C.waDone);
   </header>
 
   <div class="qf-stage">
+    {intro && (
+      <section class="qf-intro" data-qf-intro>
+        {intro.photo && <img class="qf-intro-photo" src={intro.photo} alt={intro.person || ''} width="112" height="112" />}
+        <span class="qf-intro-eyebrow">{intro.eyebrow}</span>
+        <h1 class="qf-q">{intro.title}</h1>
+        <p class="qf-hint">{intro.body}</p>
+        {intro.points && intro.points.length > 0 && <ul class="qf-intro-points">{intro.points.map((p) => <li>{p}</li>)}</ul>}
+        <div class="qf-actions"><button type="button" class="btn btn-gold" data-qf-intro-go>{intro.cta} →</button></div>
+        {intro.person && <p class="qf-intro-sign"><strong>{intro.person}</strong>{intro.role && <span>{intro.role}</span>}</p>}
+      </section>
+    )}
     <!-- 1. Nome -->
     <form class="qf-step" data-qf-step="1" novalidate>
       <label class="qf-q" for="qf-name"><span class="qf-n">1 →</span>{C.name}</label>
@@ -226,6 +244,14 @@ const waLink = buildWaLink(wa, C.waDone);
   .qf-stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: clamp(24px, 6vw, 64px) 16px 96px; }
   .qf-step { width: min(680px, 100%); display: grid; gap: 18px; animation: qf-in .35s ease both; }
   .qf-step[hidden] { display: none; }
+  .qf-intro { width: min(680px, 100%); display: grid; gap: 16px; justify-items: start; animation: qf-in .35s ease both; }
+  .qf-intro[hidden] { display: none; }
+  .qf-intro-photo { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; border: 2px solid var(--areia, #d9c48f); }
+  .qf-intro-eyebrow { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; opacity: .75; }
+  .qf-intro-points { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+  .qf-intro-sign { margin: 4px 0 0; display: grid; gap: 2px; font-size: 14px; }
+  .qf-intro-sign span { opacity: .7; }
+  @media (max-width: 600px) { .qf-intro { gap: 12px; } .qf-intro-photo { width: 72px; height: 72px; } }
   @keyframes qf-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
   .qf-q { font-family: var(--font-head); font-weight: 600; font-size: clamp(1.35rem, 3.2vw, 2rem); line-height: 1.25; color: var(--branco); display: block; }
   .qf-q small { font-size: .55em; font-weight: 400; color: var(--complementar-2); }
@@ -283,6 +309,7 @@ const waLink = buildWaLink(wa, C.waDone);
 <script>
   import { leadStart, leadUpdate, leadComplete } from '../lib/api';
   import { saveUnit } from '../lib/wa-unit';
+  import { getAttribution } from '../lib/attribution';
 
   const norm = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   type Saved = { id: number; token: string; step: number; name?: string };
@@ -323,6 +350,15 @@ const waLink = buildWaLink(wa, C.waDone);
     const busy = (form: HTMLElement, on: boolean) => form.querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.disabled = on));
     root.querySelector('[data-qf-back]')!.addEventListener('click', () => go(current - 1));
     go(lead ? Math.max(3, lead.step || 3) : 1);
+    // Tela de abertura (página de diagnóstico): aparece antes da primeira pergunta, só para quem ainda não começou.
+    const intro = root.querySelector<HTMLElement>('[data-qf-intro]');
+    if (intro) {
+      if (lead) intro.hidden = true;
+      else {
+        steps.forEach((s) => (s.hidden = true));
+        intro.querySelector('[data-qf-intro-go]')!.addEventListener('click', () => { intro.hidden = true; go(1); });
+      }
+    }
 
     // 1. Nome
     const f1 = steps[0] as HTMLFormElement;
@@ -352,6 +388,7 @@ const waLink = buildWaLink(wa, C.waDone);
           name: answers.name, email, consent: fd.get('consent') === '1',
           site_lang: lang, language: lang === 'fr' ? 'en' : lang,
           page: location.pathname, turnstile_token: String(fd.get('cf-turnstile-response') || ''),
+          attribution: getAttribution(),
         });
         lead = { id: r.lead_id, token: r.token, step: 3 };
         // Conversão "Contato" do Google Ads: contato recebido.

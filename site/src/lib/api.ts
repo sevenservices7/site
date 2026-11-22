@@ -109,6 +109,8 @@ export function sendLead(input: {
 export function leadStart(input: {
   name: string; email: string; phone?: string; consent: boolean;
   site_lang: string; language: string; page: string; turnstile_token?: string;
+  /** De onde a pessoa veio (ver lib/attribution.ts). */
+  attribution?: Record<string, unknown>;
 }): Promise<{ ok: boolean; lead_id: number; token: string }> {
   return callFn('lead', { action: 'start', ...input });
 }

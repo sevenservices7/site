@@ -1,0 +1,9 @@
+---
+// Link da bio do Instagram do Danilo: seveneu.com/danilo
+// Sem UTM no link, o lead fica marcado como Instagram (bio). Com UTM (ex.: ?utm_content=stories), vale o do link.
+import Base from '../layouts/Base.astro';
+import Diagnostico from '../components/pages/Diagnostico.astro';
+---
+<Base title="Diagnóstico com o Danilo | SEVEN" description="Conte o seu caso em poucos minutos, sem custo. A equipe da SEVEN analisa e fala com você em até 1 dia útil." noindex bare>
+  <Diagnostico attrDefaults={{ utm_source: 'instagram', utm_medium: 'bio', utm_campaign: 'danilo' }} />
+</Base>

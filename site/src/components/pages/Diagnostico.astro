@@ -1,0 +1,20 @@
+---
+// Página de diagnóstico (estratégia founder-led): abertura com o Danilo e o formulário de pré-qualificação.
+// Cada link de campanha marca a origem do lead (ver lib/attribution.ts), que chega à base e ao Kommo.
+import PreQualForm, { type QfIntro } from '../PreQualForm.astro';
+
+interface Props { attrDefaults?: Record<string, string>; }
+const { attrDefaults } = Astro.props;
+
+const intro: QfIntro = {
+  eyebrow: 'Diagnóstico com a SEVEN',
+  title: 'Me conte o seu caso. A gente mostra o caminho.',
+  body: 'Sou o Danilo, fundador da SEVEN. Desde 2022, ajudamos mais de 5.000 brasileiros a morar, trabalhar e empreender em Portugal. Responda algumas perguntas rápidas: a nossa equipe analisa o seu caso e fala com você em até 1 dia útil.',
+  points: ['Leva menos de 2 minutos', 'Sem custo e sem compromisso', 'Resposta pelo canal que você escolher'],
+  cta: 'Começar o diagnóstico',
+  photo: '/team/large/danilo.jpg',
+  person: 'Danilo Jesus',
+  role: 'Fundador e CEO da SEVEN',
+};
+---
+<PreQualForm lang="pt" intro={intro} attrDefaults={attrDefaults} />

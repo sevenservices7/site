@@ -3,7 +3,7 @@ import { adminClient } from '../_shared/clients.ts';
 import { createKommoLead, updateKommoLead, routeKommoLeadToUnit, SITE_STAGE } from '../_shared/kommo.ts';
 import { verifyTurnstile } from '../_shared/turnstile.ts';
 import { sendEmail } from '../_shared/email.ts';
-import { leadSummary, esc, TOPICS, URGENCY, LOCATION, CONSULTED, CONTACT } from '../_shared/lead-copy.ts';
+import { leadSummary, originTag, esc, TOPICS, URGENCY, LOCATION, CONSULTED, CONTACT } from '../_shared/lead-copy.ts';
 
 // Formulário "Falar com especialista" em etapas:
 //  - action "start": nome e e-mail (+ autorização). Grava já como lead parcial e avisa a equipa,
@@ -22,6 +22,25 @@ function answers(body: any): Record<string, unknown> {
   if ('unit_slug' in body) out.unit_slug = str(body.unit_slug, 40) || null;
   if ('language' in body && str(body.language, 5)) out.language = str(body.language, 5);
   return out;
+}
+
+// Origem enviada pelo site (lib/attribution.ts): só texto curto, nada de objetos arbitrários.
+function attribution(v: any): Record<string, unknown> {
+  const a = v && typeof v === 'object' ? v : {};
+  const touch = (t: any) => {
+    const out: Record<string, string> = {};
+    for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'referrer']) { const s = str(t?.[k], 120).toLowerCase(); if (s) out[k] = s; }
+    const lp = str(t?.landing_page, 300); if (lp) out.landing_page = lp;
+    const ts = str(t?.ts, 40); if (ts) out.ts = ts;
+    return out;
+  };
+  const cur = touch(a);
+  const first = a.first_touch && typeof a.first_touch === 'object' ? touch(a.first_touch) : {};
+  return {
+    utm_source: cur.utm_source ?? null, utm_medium: cur.utm_medium ?? null, utm_campaign: cur.utm_campaign ?? null,
+    utm_content: cur.utm_content ?? null, utm_term: cur.utm_term ?? null, referrer: cur.referrer ?? null,
+    landing_page: cur.landing_page ?? null, first_touch: Object.keys(first).length ? first : null,
+  };
 }
 
 async function findLead(sb: any, body: any) {
@@ -49,7 +68,7 @@ async function routeToUnit(sb: any, leadRowId: number, kommoLeadId: number, wait
 // Kommo (melhor esforço). Criado quando há telefone, porque a deduplicação de contatos é pelo telefone.
 async function syncKommo(sb: any, lead: any) {
   try {
-    const { lead_id } = await createKommoLead({ name: lead.name, email: lead.email, phone: lead.phone || '', language: lead.language, source: 'website-prequal', whatsapp_consent: lead.whatsapp_consent === true, tags: [SITE_STAGE.incompleto] });
+    const { lead_id } = await createKommoLead({ name: lead.name, email: lead.email, phone: lead.phone || '', language: lead.language, source: 'website-prequal', whatsapp_consent: lead.whatsapp_consent === true, tags: [SITE_STAGE.incompleto, originTag(lead)].filter((t): t is string => !!t) });
     if (lead_id) {
       await sb.from('leads').update({ kommo_lead_id: lead_id }).eq('id', lead.id);
       background(routeToUnit(sb, lead.id, lead_id)); // mesmo que a pessoa desista a meio, o lead vai para a unidade
@@ -85,6 +104,7 @@ Deno.serve(async (req) => {
         status: 'partial', name, email, phone: phone || null, source: 'website-prequal',
         whatsapp_consent: consent, whatsapp_consent_at: consent ? now : null, email_consent: consent,
         language: str(body.language, 5) || 'pt', site_lang: str(body.site_lang, 5) || 'pt', page: str(body.page, 300) || null,
+        ...attribution(body.attribution),
       }).select('*').single();
       if (error) throw error;
       if (phone) await syncKommo(sb, lead);

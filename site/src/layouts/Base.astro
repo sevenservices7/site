@@ -70,5 +70,10 @@ const htmlLang = lang === 'pt' ? 'pt-BR' : lang;
     {!bare && <Footer lang={lang} />}
     {!bare && <AttendanceForm lang={lang} />}
     <CookieBanner lang={lang} />
+    <script>
+      // Origem da visita (UTM, página de campanha, site que mandou a pessoa): vai junto com os leads.
+      import { captureTouch } from '../lib/attribution';
+      captureTouch();
+    </script>
   </body>
 </html>

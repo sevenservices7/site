@@ -11,6 +11,42 @@ export const CONTACT: Record<string, string> = { whatsapp: 'WhatsApp', email: 'E
 export const label = (map: Record<string, string>, v?: string | null) => (v ? map[v] ?? v : '—');
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
+// Nome de cada origem na etiqueta do Kommo ("Origem - Instagram").
+const SOURCE_NAMES: [RegExp, string][] = [
+  [/instagram|^ig$/, 'Instagram'], [/facebook|^fb$|meta/, 'Facebook'], [/tiktok/, 'TikTok'], [/youtube|youtu\.be/, 'YouTube'],
+  [/linkedin|lnkd/, 'LinkedIn'], [/whatsapp|wa\.me/, 'WhatsApp'], [/google/, 'Google'], [/bing/, 'Bing'],
+  [/chatgpt|openai|perplexity|claude|gemini/, 'IA'], [/email|newsletter|resend/, 'E-mail'],
+];
+function sourceName(v: string): string | undefined {
+  const s = (v || '').toLowerCase();
+  return SOURCE_NAMES.find(([re]) => re.test(s))?.[1];
+}
+
+/**
+ * Etiqueta de origem para o Kommo: UTM primeiro, depois o site que mandou a pessoa; sem nada, "Direto".
+ * Leads de versões do site sem esta medição (sem landing_page) ficam sem etiqueta, para não parecerem "Direto".
+ */
+export function originTag(l: any): string | undefined {
+  if (!l.utm_source && !l.referrer && !l.landing_page) return undefined;
+  if (l.utm_source) return `Origem - ${sourceName(l.utm_source) || l.utm_source.slice(0, 30)}`;
+  if (l.referrer) return `Origem - ${sourceName(l.referrer) || 'Outro site'}`;
+  return 'Origem - Direto';
+}
+
+/** Origem em texto, para a nota do Kommo e o e-mail da equipa. */
+export function originText(l: any): string {
+  const utm = [l.utm_source, l.utm_medium, l.utm_campaign, l.utm_content, l.utm_term].filter(Boolean).join(' / ');
+  if (!utm && !l.referrer && !l.landing_page) return 'não medida';
+  const parts = [utm || (l.referrer ? `site ${l.referrer}` : 'direto (sem link marcado)')];
+  if (l.landing_page) parts.push(`entrou por ${l.landing_page}`);
+  const f = l.first_touch;
+  if (f && (f.utm_source || f.referrer)) {
+    const first = [f.utm_source, f.utm_medium, f.utm_campaign].filter(Boolean).join(' / ') || `site ${f.referrer}`;
+    if (first !== utm) parts.push(`primeira visita: ${first}`);
+  }
+  return parts.join(' · ');
+}
+
 export function leadSummary(l: any): string {
   return [
     `Nome: ${l.name}`, `WhatsApp: ${l.phone || '—'}`, `E-mail: ${l.email}`,
@@ -18,6 +54,7 @@ export function leadSummary(l: any): string {
     `Assunto: ${label(TOPICS, l.topic)}`, `Urgência: ${label(URGENCY, l.urgency)}`, `Onde está: ${label(LOCATION, l.location)}`,
     `Já consultou outra empresa: ${label(CONSULTED, l.consulted_others)}`, `Prefere contato por: ${label(CONTACT, l.preferred_contact)}`,
     `Unidade: ${l.unit_slug || 'sem preferência'}`, `Idioma: ${l.language || '—'}`, `Página: ${l.page || '—'}`,
+    `Origem: ${originText(l)}`,
     l.message ? `Caso: ${l.message}` : '',
   ].filter(Boolean).join('\n');
 }
