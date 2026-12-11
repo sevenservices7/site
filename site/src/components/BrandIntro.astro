@@ -1,0 +1,65 @@
+---
+// Abertura da home: o 7 entra, a palavra SEVEN aparece, o slogan sobe e a tela
+// se abre em duas metades pela diagonal de 45° do 7.
+// Regras: só na primeira visita da sessão, ~2,3s, um clique/tecla/rolagem pula,
+// nada para quem pede menos movimento. Sem JS, some sozinha pelo CSS.
+import type { Lang } from '../i18n/ui';
+import { getUi } from '../data/ui';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const h = getUi(lang).home;
+const tagline = `${h.h1} ${h.h1Em}`.replace(/\.$/, '');
+---
+<div class="intro" data-intro aria-hidden="true">
+  <div class="intro-half intro-a"></div>
+  <div class="intro-half intro-b"></div>
+  <div class="intro-stage">
+    <div class="intro-mark">
+      <img class="intro-7" src="/brand/seven-simbolo-areia.svg" alt="" width="62" height="67" />
+      <img class="intro-word" src="/brand/seven-wordmark-areia.svg" alt="" width="250" height="33" />
+    </div>
+    <p class="intro-tag">{tagline}</p>
+  </div>
+</div>
+<script is:inline>
+  (function () {
+    var el = document.querySelector('[data-intro]');
+    if (!el) return;
+    var seen = false;
+    try { seen = sessionStorage.getItem('seven_intro') === '1'; } catch (e) {}
+    var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (seen || calm) { el.remove(); return; }
+    try { sessionStorage.setItem('seven_intro', '1'); } catch (e) {}
+    var done = false;
+    function end() { if (done) return; done = true; el.classList.add('is-out'); setTimeout(function () { el.remove(); }, 650); off(); }
+    function skip() { if (!el.classList.contains('is-out')) end(); }
+    var evs = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+    function off() { evs.forEach(function (n) { window.removeEventListener(n, skip); }); }
+    evs.forEach(function (n) { window.addEventListener(n, skip, { passive: true }); });
+    setTimeout(end, 1700);
+  })();
+</script>
+
+<style>
+  .intro { position: fixed; inset: 0; z-index: 300; pointer-events: none; animation: intro-gone 0s linear 3s forwards; }
+  .intro-half { position: absolute; inset: 0; background: var(--oceano); transition: transform .62s cubic-bezier(.7, 0, .25, 1); }
+  /* Corte a 45°, como as diagonais do símbolo */
+  .intro-a { clip-path: polygon(0 0, calc(50% + 50vh + 1px) 0, calc(50% - 50vh + 1px) 100%, 0 100%); }
+  .intro-b { clip-path: polygon(calc(50% + 50vh) 0, 100% 0, 100% 100%, calc(50% - 50vh) 100%); }
+  .intro.is-out .intro-a { transform: translateX(calc(-100% - 50vh)); }
+  .intro.is-out .intro-b { transform: translateX(calc(100% + 50vh)); }
+
+  .intro-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; transition: opacity .25s ease, transform .5s ease; }
+  .intro.is-out .intro-stage { opacity: 0; transform: scale(.96); }
+  .intro-mark { display: flex; align-items: center; gap: clamp(14px, 2vw, 22px); }
+  .intro-7 { width: clamp(44px, 6vw, 62px); height: auto; animation: intro-7 .6s cubic-bezier(.22, .61, .36, 1) both; }
+  .intro-word { width: clamp(170px, 24vw, 250px); height: auto; animation: intro-wipe .6s cubic-bezier(.65, 0, .35, 1) .3s both; }
+  .intro-tag { margin: 0; color: var(--areia); font-weight: 600; font-size: clamp(.72rem, 1.1vw, .9rem); letter-spacing: .24em; text-transform: uppercase; animation: intro-up .5s ease .75s both; }
+
+  @keyframes intro-7 { from { opacity: 0; transform: translate(-40px, 40px); } to { opacity: 1; transform: none; } }
+  @keyframes intro-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes intro-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes intro-gone { to { visibility: hidden; opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .intro { display: none; } }
+</style>

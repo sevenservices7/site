@@ -57,8 +57,16 @@ section { padding-block: clamp(56px, 9vw, 96px); }
               border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out),
               box-shadow var(--dur-base) var(--ease-out);
 }
-.btn:active { transform: scale(0.99); }
-.btn:hover { --bg: var(--complementar-1); }
+.btn:hover { --bg: var(--complementar-1); transform: translateY(-2px); }
+.btn:active { transform: translateY(0) scale(0.99); }
+/* A "/" do 7 (45°) abre o botão e cresce no hover. .btn-wa, .btn-sm e .no-slash ficam sem. */
+.btn:not(.btn-wa):not(.btn-sm):not(.no-slash)::before {
+  content: ''; flex: none; width: 6px; height: 14px; margin-left: -2px;
+  background: currentColor; opacity: .45; transform: skewX(-45deg);
+  transition: opacity var(--dur-base) var(--ease-out), width var(--dur-base) var(--ease-out);
+}
+.btn:not(.btn-wa):not(.btn-sm):not(.no-slash):hover::before { opacity: 1; width: 9px; }
+@media (prefers-reduced-motion: reduce) { .btn:hover, .btn:active { transform: none; } }
 /* Principal: Oceano + Areia no claro; Areia + Oceano sobre fundo Oceano */
 .btn-gold { --bg: var(--action); --fg: var(--on-action); }
 .btn-gold:hover { --bg: var(--complementar-1); }
