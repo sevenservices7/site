@@ -60,13 +60,11 @@ const closeLabel = { pt: 'Fechar', en: 'Close', es: 'Cerrar', fr: 'Fermer' }[lan
 </style>
 
 <script>
-  const KEY = 'seven_overlay_seen';
   const overlay = document.querySelector('[data-overlay]') as HTMLElement | null;
 
   function close() {
     overlay?.setAttribute('hidden', '');
     document.body.style.overflow = '';
-    try { localStorage.setItem(KEY, '1'); } catch {}
   }
   function open() {
     overlay?.removeAttribute('hidden');
@@ -75,9 +73,8 @@ const closeLabel = { pt: 'Fechar', en: 'Close', es: 'Cerrar', fr: 'Fermer' }[lan
   }
 
   if (overlay) {
-    let seen = false;
-    try { seen = localStorage.getItem(KEY) === '1'; } catch {}
-    if (!seen) open();
+    // Não abre mais sozinho: a primeira impressão da home é a abertura da marca (BrandIntro).
+    // Continua disponível por qualquer link com [data-units-overlay].
 
     // Fechar ao clicar fora do painel
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });

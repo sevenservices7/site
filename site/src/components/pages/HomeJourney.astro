@@ -62,18 +62,33 @@ const testimonials = [
       <h2>{h.journeyTitle}</h2>
       <p class="lead">{h.journeyLead}</p>
     </div>
-    <ol class="journey">
-      {journey.map((st) => (
-        <li class="journey-step">
-          <span class="journey-n">{st.step}</span>
-          <h3>{st.title}</h3>
-          <p>{st.summary}</p>
-          {st.items.length > 0 && (
-            <ul>{st.items.map((it) => <li><a href={solutionPath(lang, it)}>{it.navLabel}</a></li>)}</ul>
-          )}
-        </li>
-      ))}
-    </ol>
+    <div class="jr" data-journey>
+      <div class="jr-tabs" role="tablist" aria-label={h.journeyTitle}>
+        {journey.map((st, i) => (
+          <button type="button" role="tab" class="jr-tab" id={`jr-tab-${st.id}`} aria-controls={`jr-panel-${st.id}`}
+            aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} style={`--i:${i}`}>
+            <span class="jr-slash" aria-hidden="true"></span>
+            <span class="jr-n">{st.step}</span>
+            <span class="jr-label">{st.title}</span>
+          </button>
+        ))}
+      </div>
+      <div class="jr-panels">
+        {journey.map((st, i) => (
+          <section class="jr-panel" role="tabpanel" id={`jr-panel-${st.id}`} aria-labelledby={`jr-tab-${st.id}`} data-active={i === 0 ? '' : undefined}>
+            <span class="jr-kicker">{st.step} / {st.title}</span>
+            <h3>{st.summary}</h3>
+            {st.items.length > 0 && (
+              <ul class="jr-list">
+                {st.items.map((it) => (
+                  <li><a href={solutionPath(lang, it)}><strong>{it.navLabel}</strong><span>{it.cardSummary}</span><i aria-hidden="true">↗</i></a></li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
+    </div>
     <p style="margin-top:28px"><a href={hub} class="btn btn-ghost">{u.common.seeAllSolutions}</a></p>
   </div>
 </section>
@@ -189,18 +204,68 @@ const testimonials = [
   </div>
 </section>
 
+<script>
+  document.querySelectorAll<HTMLElement>('[data-journey]').forEach((root) => {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    root.classList.add('is-ready');
+    const select = (i: number, focus = false) => {
+      tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; });
+      panels.forEach((p, j) => p.toggleAttribute('data-active', i === j));
+      if (focus) tabs[i].focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(i));
+      t.addEventListener('keydown', (e) => {
+        const k = e.key; const n = tabs.length;
+        const next = k === 'ArrowDown' || k === 'ArrowRight' ? (i + 1) % n : k === 'ArrowUp' || k === 'ArrowLeft' ? (i - 1 + n) % n : k === 'Home' ? 0 : k === 'End' ? n - 1 : -1;
+        if (next >= 0) { e.preventDefault(); select(next, true); }
+      });
+    });
+  });
+</script>
+
 <style>
   .home-hero h1 { font-size: clamp(2.6rem, 7vw, 5rem); text-transform: uppercase; max-width: 12ch; }
-  .journey { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); }
-  .journey-step { background: var(--surface); padding: 24px 20px; display: flex; flex-direction: column; gap: 8px; }
-  .journey-n { font-size: 28px; line-height: 36px; font-weight: 600; color: var(--heading); padding-bottom: 6px; border-bottom: 3px solid var(--accent); align-self: flex-start; }
-  .journey-step h3 { margin-top: 8px; font-size: 1.1rem; text-transform: uppercase; letter-spacing: .02em; }
-  .journey-step p { color: var(--ink-muted); font-size: .92rem; line-height: 1.55; }
-  .journey-step ul { list-style: none; margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-  .journey-step ul a { font-size: .9rem; font-weight: 500; color: var(--heading); text-decoration: underline; text-decoration-color: var(--complementar-2); text-underline-offset: 3px; }
-  .journey-step ul a:hover { text-decoration-color: var(--heading); }
-  @media (max-width: 1000px) { .journey { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 560px) { .journey { grid-template-columns: 1fr; } }
+  /* Jornada em abas: escada a 45° (como o 7) e painel ao lado */
+  .jr { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: clamp(24px, 4vw, 56px); align-items: start; }
+  .jr-tabs { display: flex; flex-direction: column; gap: 10px; }
+  .jr-tab {
+    display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 18px;
+    margin-left: calc(var(--i) * 14px); width: calc(100% - var(--i) * 14px);
+    background: var(--surface); color: var(--heading); border: 2px solid var(--border);
+    font: 600 .95rem/1.2 var(--font-head); text-transform: uppercase; letter-spacing: .08em; text-align: left; cursor: pointer;
+    transition: background var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+  }
+  .jr-tab:hover { border-color: var(--complementar-2); transform: translateX(4px); }
+  .jr-slash { flex: none; width: 7px; height: 18px; background: var(--complementar-2); transform: skewX(-45deg); transition: background var(--dur-base) var(--ease-out); }
+  .jr-n { font-size: .78rem; color: var(--ink-muted); letter-spacing: .04em; }
+  .jr-tab[aria-selected='true'] { background: var(--oceano); border-color: var(--oceano); color: var(--branco); transform: translateX(10px); }
+  .jr-tab[aria-selected='true'] .jr-slash { background: var(--areia); }
+  .jr-tab[aria-selected='true'] .jr-n { color: var(--areia); }
+
+  .jr-panels { background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--accent); }
+  .jr-panel { padding: clamp(24px, 3.5vw, 40px); }
+  .jr.is-ready .jr-panel:not([data-active]) { display: none; }
+  .jr.is-ready .jr-panel[data-active] { animation: jr-in .35s var(--ease-out); }
+  @keyframes jr-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .jr-kicker { display: block; font-size: 12px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 10px; }
+  .jr-panel h3 { font-size: clamp(1.3rem, 2.2vw, 1.7rem); line-height: 1.25; max-width: 30ch; }
+  .jr-list { list-style: none; margin-top: 20px; border-top: 1px solid var(--border); }
+  .jr-list a { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 16px 40px 16px 0; border-bottom: 1px solid var(--border); color: var(--ink); }
+  .jr-list strong { color: var(--heading); font-weight: 600; }
+  .jr-list span { color: var(--ink-muted); font-size: .92rem; line-height: 1.5; }
+  .jr-list i { position: absolute; right: 6px; top: 16px; font-style: normal; color: var(--heading); transition: transform var(--dur-base) var(--ease-out); }
+  .jr-list a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+  .jr-list a:hover i { transform: translate(3px, -3px); }
+
+  @media (max-width: 860px) {
+    .jr { grid-template-columns: 1fr; }
+    .jr-tabs { flex-direction: row; overflow-x: auto; gap: 8px; padding-bottom: 4px; scrollbar-width: thin; }
+    .jr-tab { margin-left: 0; width: auto; flex: none; min-height: 46px; padding: 0 14px; }
+    .jr-tab:hover, .jr-tab[aria-selected='true'] { transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .jr-tab, .jr-tab:hover, .jr-tab[aria-selected='true'] { transform: none; transition: none; } .jr.is-ready .jr-panel[data-active] { animation: none; } }
 
   .home-split { display: grid; grid-template-columns: 1fr 1.3fr; gap: clamp(32px, 5vw, 72px); align-items: start; }
   @media (max-width: 860px) { .home-split { grid-template-columns: 1fr; } }
